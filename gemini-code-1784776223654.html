@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>まちの化石図鑑 — Street Fossil Survey (Gemini Edition)</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root{
+    --paper: #ECE4D0;
+    --paper-dark: #DED2B4;
+    --ink: #2B3A42;
+    --ink-soft: #5C6B70;
+    --stone: #8A8172;
+    --rust: #A85A2E;
+    --rust-dark: #7C4020;
+    --moss: #5C6B4A;
+    --line: #B8AD93;
+    --card: #F5F0E1;
+    --danger: #9B3E3E;
+    --font-display: 'Zen Old Mincho', 'Noto Serif JP', serif;
+    --font-body: 'Zen Kaku Gothic New', 'Noto Sans JP', sans-serif;
+    --font-mono: 'Courier New', monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-body);
+    min-height: 100%;
+  }
+
+  body {
+    background-image:
+      radial-gradient(circle at 1px 1px, rgba(138,129,114,0.18) 1px, transparent 0);
+    background-size: 14px 14px;
+  }
+
+  .wrap {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 28px 20px 80px;
+  }
+
+  /* ---------- Header : specimen label ---------- */
+  header {
+    border: 1.5px solid var(--ink);
+    padding: 18px 20px 16px;
+    background: var(--card);
+    position: relative;
+    box-shadow: 4px 4px 0 rgba(43,58,66,0.08);
+  }
+  header::before{
+    content: "FIELD SURVEY";
+    position: absolute;
+    top: -10px;
+    left: 18px;
+    background: var(--paper);
+    padding: 0 8px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--rust-dark);
+  }
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--ink-soft);
+    margin: 0 0 6px;
+  }
+  h1 {
+    font-family: var(--font-display);
+    font-size: 30px;
+    font-weight: 700;
+    margin: 0 0 4px;
+    line-height: 1.3;
+    letter-spacing: 0.5px;
+  }
+  .sub {
+    font-size: 13.5px;
+    color: var(--ink-soft);
+    margin: 0;
+  }
+
+  /* ---------- API Key Config Box ---------- */
+  .api-config-box {
+    margin-top: 18px;
+    padding: 12px 16px;
+    background: var(--card);
+    border: 1.5px solid var(--stone);
+    font-size: 12.5px;
+  }
+  .api-config-box label {
+    display: block;
+    font-weight: bold;
+    margin-bottom: 4px;
+    font-family: var(--font-mono);
+  }
+  .api-config-row {
+    display: flex;
+    gap: 8px;
+  }
+  .api-config-row input {
+    flex: 1;
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+
+  /* ---------- Upload zone ---------- */
+  .capture {
+    margin-top: 20px;
+    border: 1.5px dashed var(--stone);
+    background: rgba(245,240,225,0.5);
+    padding: 26px 20px;
+    text-align: center;
+    transition: border-color 0.2s ease, background 0.2s ease;
+  }
+  .capture.dragover {
+    border-color: var(--rust);
+    background: rgba(168,90,46,0.06);
+  }
+  .capture p.hint {
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    margin: 10px 0 0;
+  }
+  .capture-icon {
+    font-size: 30px;
+    margin-bottom: 4px;
+    display: block;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  button {
+    font-family: var(--font-body);
+    font-weight: 600;
+    font-size: 13.5px;
+    border: 1.5px solid var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+    padding: 10px 18px;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    transition: transform 0.12s ease, background 0.12s ease;
+  }
+  button:hover { background: var(--rust-dark); border-color: var(--rust-dark); transform: translateY(-1px); }
+  button:active { transform: translateY(0); }
+  button.ghost {
+    background: transparent;
+    color: var(--ink);
+  }
+  button.ghost:hover { background: var(--ink); color: var(--paper); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+  input[type=file] { display: none; }
+
+  /* ---------- Preview + Analyzing ---------- */
+  .preview-wrap {
+    margin-top: 18px;
+    display: none;
+  }
+  .preview-wrap.show { display: block; }
+  .preview-img {
+    width: 100%;
+    max-height: 340px;
+    object-fit: cover;
+    border: 1.5px solid var(--ink);
+    display: block;
+  }
+
+  .status-line {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--rust-dark);
+    margin-top: 12px;
+    letter-spacing: 1px;
+  }
+  .status-line.show { display: flex; }
+  .spinner {
+    width: 12px; height: 12px;
+    border: 2px solid var(--rust);
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .error-box {
+    display:none;
+    margin-top: 14px;
+    border: 1.5px solid var(--danger);
+    background: rgba(155,62,62,0.06);
+    color: var(--danger);
+    padding: 12px 14px;
+    font-size: 13px;
+  }
+  .error-box.show{ display:block; }
+
+  /* ---------- Result specimen card ---------- */
+  .result-card {
+    margin-top: 22px;
+    border: 1.5px solid var(--ink);
+    background: var(--card);
+    display: none;
+    box-shadow: 4px 4px 0 rgba(43,58,66,0.08);
+  }
+  .result-card.show { display: block; }
+
+  .result-top {
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .result-img {
+    width: 130px;
+    height: 130px;
+    object-fit: cover;
+    border-right: 1px solid var(--line);
+    flex-shrink: 0;
+  }
+  .result-meta {
+    padding: 14px 16px;
+    flex: 1;
+    min-width: 0;
+  }
+  .tag-row { display:flex; gap:6px; flex-wrap: wrap; margin-bottom: 6px; }
+  .tag {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 1px;
+    border: 1px solid var(--stone);
+    color: var(--ink-soft);
+    padding: 2px 7px;
+  }
+  .tag.found { border-color: var(--moss); color: var(--moss); }
+  .tag.notfound { border-color: var(--stone); color: var(--stone); }
+  .result-name {
+    font-family: var(--font-display);
+    font-size: 19px;
+    margin: 2px 0 3px;
+  }
+  .result-conf {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-soft);
+  }
+
+  .result-body {
+    padding: 16px;
+  }
+  .field {
+    margin-bottom: 12px;
+  }
+  .field:last-child { margin-bottom: 0; }
+  .field-label {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 2px;
+    color: var(--rust-dark);
+    margin-bottom: 3px;
+  }
+  .field-value {
+    font-size: 14px;
+    line-height: 1.75;
+  }
+
+  .disclaimer {
+    font-size: 11px;
+    color: var(--ink-soft);
+    border-top: 1px dashed var(--line);
+    margin-top: 14px;
+    padding-top: 10px;
+    line-height: 1.6;
+  }
+
+  .result-actions {
+    padding: 0 16px 16px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* ---------- Gallery section ---------- */
+  .gallery-section { margin-top: 40px; }
+  .gallery-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    border-bottom: 1.5px solid var(--ink);
+    padding-bottom: 8px;
+    margin-bottom: 4px;
+  }
+  .gallery-title {
+    font-family: var(--font-display);
+    font-size: 20px;
+    margin: 0;
+  }
+  .gallery-count {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+  .shared-note {
+    font-size: 11.5px;
+    color: var(--rust-dark);
+    margin: 6px 0 16px;
+    font-family: var(--font-mono);
+    letter-spacing: 0.3px;
+  }
+  .save-indicator {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--moss);
+    letter-spacing: 1px;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    display: inline-block;
+  }
+  .save-indicator.show { opacity: 1; }
+
+  /* main tabs: 自分の図鑑 / みんなの図鑑 */
+  .main-tabs {
+    display: flex;
+    gap: 0;
+    margin: 16px 0 18px;
+    border: 1.5px solid var(--ink);
+    width: fit-content;
+  }
+  .main-tabs button {
+    background: transparent;
+    color: var(--ink);
+    border: none;
+    padding: 9px 18px;
+    font-size: 13px;
+  }
+  .main-tabs button:hover { background: rgba(43,58,66,0.08); transform: none; }
+  .main-tabs button.active {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .panel { display: none; }
+  .panel.show { display: block; }
+
+  /* sub view-toggle for shared panel (list/map) */
+  .view-toggle {
+    display: flex;
+    gap: 0;
+    margin-bottom: 16px;
+    border: 1.5px solid var(--stone);
+    width: fit-content;
+  }
+  .view-toggle button {
+    background: transparent;
+    color: var(--ink-soft);
+    border: none;
+    padding: 6px 14px;
+    font-size: 12px;
+  }
+  .view-toggle button:hover { background: rgba(43,58,66,0.06); transform: none; }
+  .view-toggle button.active {
+    background: var(--stone);
+    color: var(--paper);
+  }
+
+  .map-container {
+    height: 380px;
+    border: 1.5px solid var(--ink);
+    box-shadow: 4px 4px 0 rgba(43,58,66,0.08);
+    display: none;
+  }
+  .map-container.show { display: block; }
+  .map-container .leaflet-popup-content-wrapper {
+    border-radius: 0;
+    font-family: var(--font-body);
+  }
+  .popup-card { width: 160px; }
+  .popup-thumb { width: 100%; height: 90px; object-fit: cover; display: block; margin-bottom: 6px; border: 1px solid var(--line); }
+  .popup-name { font-weight: 700; font-size: 13px; margin-bottom: 2px; }
+  .popup-finder { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-soft); }
+
+  .empty-state {
+    border: 1px dashed var(--line);
+    padding: 30px 20px;
+    text-align: center;
+    color: var(--ink-soft);
+    font-size: 13px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+  }
+  .spec-card {
+    border: 1px solid var(--ink);
+    background: var(--card);
+    display: flex;
+    flex-direction: column;
+  }
+  .spec-thumb-btn {
+    all: unset;
+    cursor: pointer;
+    display: block;
+  }
+  .spec-thumb {
+    width: 100%;
+    height: 110px;
+    object-fit: cover;
+    display: block;
+    border-bottom: 1px solid var(--line);
+  }
+  .spec-info { padding: 8px 9px; flex: 1; display: flex; flex-direction: column; }
+  .spec-num {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--rust-dark);
+    letter-spacing: 0.5px;
+  }
+  .spec-name {
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    margin-top: 2px;
+  }
+  .loc-badge {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.5px;
+    color: var(--moss);
+    margin-top: 3px;
+  }
+  .loc-badge.missing { color: var(--stone); }
+
+  .publish-btn {
+    margin-top: 8px;
+    font-size: 11px;
+    padding: 7px 8px;
+    width: 100%;
+    background: var(--rust);
+    border-color: var(--rust);
+  }
+  .publish-btn:hover { background: var(--rust-dark); border-color: var(--rust-dark); }
+  .publish-btn.published {
+    background: transparent;
+    color: var(--moss);
+    border-color: var(--moss);
+    cursor: default;
+  }
+  .publish-btn.published:hover { background: transparent; transform: none; }
+
+  .gallery-footer-row {
+    margin-top: 16px;
+    text-align: right;
+  }
+  button.small-btn {
+    font-size: 11.5px;
+    padding: 7px 12px;
+    border-color: var(--stone);
+    color: var(--ink-soft);
+  }
+  button.small-btn:hover {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: var(--paper);
+  }
+
+  footer {
+    margin-top: 50px;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--stone);
+    letter-spacing: 1px;
+  }
+
+  @media (max-width: 480px) {
+    .result-top { flex-direction: column; }
+    .result-img { width: 100%; height: 160px; border-right: none; border-bottom: 1px solid var(--line); }
+    h1 { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <header>
+    <p class="eyebrow">STREET FOSSIL SURVEY — GEMINI AI ASSIST</p>
+    <h1>まちの化石図鑑</h1>
+    <p class="sub">ビルの壁や床の石灰岩には、太古の生き物の化石が眠っています。写真を撮って、Geminiと一緒に見つけよう。</p>
+  </header>
+
+  <!-- Gemini API Key Setup -->
+  <div class="api-config-box">
+    <label for="apiKeyInput">GEMINI API KEY:</label>
+    <div class="api-config-row">
+      <input type="password" id="apiKeyInput" placeholder="AI Studioで取得したAPIキーを入力">
+      <button id="btnSaveKey" class="ghost" style="padding: 4px 12px; font-size:12px;">保存</button>
+    </div>
+  </div>
+
+  <div class="capture" id="dropZone">
+    <span class="capture-icon">🪨</span>
+    <div style="font-size:14px; font-weight:600;">石の写真をアップロード</div>
+    <p class="hint">ビルの壁・床・タイルの表面を近づいて撮影してください</p>
+    <div class="btn-row">
+      <button id="btnCamera">📷 カメラで撮る</button>
+      <button class="ghost" id="btnFile">🖼 写真を選ぶ</button>
+    </div>
+    <input type="file" id="fileCamera" accept="image/*" capture="environment">
+    <input type="file" id="fileGallery" accept="image/*">
+  </div>
+
+  <div class="preview-wrap" id="previewWrap">
+    <img class="preview-img" id="previewImg" alt="撮影した写真のプレビュー">
+    <div class="status-line" id="statusLine">
+      <span class="spinner"></span>
+      <span id="statusText">Geminiが化石を探しています…</span>
+    </div>
+    <div class="error-box" id="errorBox"></div>
+  </div>
+
+  <div class="result-card" id="resultCard">
+    <div class="result-top">
+      <img class="result-img" id="resultImg" alt="">
+      <div class="result-meta">
+        <div class="tag-row" id="resultTags"></div>
+        <div class="result-name" id="resultName">—</div>
+        <div class="result-conf" id="resultConf"></div>
+      </div>
+    </div>
+    <div class="result-body">
+      <div class="field">
+        <div class="field-label">ERA / 想定される年代</div>
+        <div class="field-value" id="resultEra">—</div>
+      </div>
+      <div class="field">
+        <div class="field-label">LOCATION / 撮影場所</div>
+        <div class="field-value" id="resultLoc">—</div>
+      </div>
+      <div class="field">
+        <div class="field-label">NOTE / 解説</div>
+        <div class="field-value" id="resultNote">—</div>
+      </div>
+      <div class="disclaimer">
+        ※ AIによる自動推定です。正確な同定には専門家の確認が必要です。あくまで観察のきっかけとして使ってください。
+      </div>
+    </div>
+    <div class="result-actions">
+      <button id="btnAddMine">自分の図鑑に保存する</button>
+      <button class="ghost" id="btnRetry">もう一度撮る</button>
+    </div>
+  </div>
+
+  <div class="gallery-section">
+    <div class="gallery-head">
+      <h2 class="gallery-title">図鑑</h2>
+      <span class="save-indicator" id="saveIndicator">✓ 保存しました</span>
+    </div>
+
+    <div class="main-tabs">
+      <button id="mainTabMine" class="active">自分の図鑑</button>
+      <button id="mainTabShared">みんなの図鑑</button>
+    </div>
+
+    <!-- 自分の図鑑 panel -->
+    <div class="panel show" id="panelMine">
+      <p class="shared-note">🔒 ここは自分だけが見られる図鑑です。良い写真は「みんなの図鑑に公開する」で共有できます。</p>
+      <span class="gallery-count" id="mineCount">読み込み中…</span>
+      <div id="mineLoading" class="empty-state" style="margin-top:10px;">読み込んでいます…</div>
+      <div id="mineEmpty" class="empty-state" style="display:none; margin-top:10px;">まだ何も見つけていません。上のボタンから最初の化石を探しにいこう。</div>
+      <div class="grid" id="mineGrid" style="display:none; margin-top:10px;"></div>
+      <div class="gallery-footer-row" id="mineFooterRow" style="display:none;">
+        <button class="ghost small-btn" id="btnClearMine">自分の図鑑をすべて削除</button>
+      </div>
+    </div>
+
+    <!-- みんなの図鑑 panel -->
+    <div class="panel" id="panelShared">
+      <p class="shared-note">📢 ここはグループ全員が同じものを見られる図鑑です。公開した写真・位置情報・名前は他のメンバーにも表示されます。</p>
+      <span class="gallery-count" id="sharedCount">読み込み中…</span>
+
+      <div class="view-toggle" style="margin-top:12px;">
+        <button id="tabList" class="active">一覧</button>
+        <button id="tabMap">地図で見る</button>
+      </div>
+
+      <div id="sharedLoading" class="empty-state">読み込んでいます…</div>
+      <div id="sharedEmpty" class="empty-state" style="display:none;">まだ公開された標本がありません。「自分の図鑑」から良い写真を選んで公開してみよう。</div>
+      <div class="grid" id="sharedGrid" style="display:none;"></div>
+      <div class="map-container" id="mapContainer"></div>
+    </div>
+  </div>
+
+  <footer>STREET FOSSIL SURVEY — GEMINI EDITION</footer>
+</div>
+
+<script>
+(function(){
+  const apiKeyInput = document.getElementById('apiKeyInput');
+  const btnSaveKey = document.getElementById('btnSaveKey');
+
+  const dropZone = document.getElementById('dropZone');
+  const btnCamera = document.getElementById('btnCamera');
+  const btnFile = document.getElementById('btnFile');
+  const fileCamera = document.getElementById('fileCamera');
+  const fileGallery = document.getElementById('fileGallery');
+
+  const previewWrap = document.getElementById('previewWrap');
+  const previewImg = document.getElementById('previewImg');
+  const statusLine = document.getElementById('statusLine');
+  const statusText = document.getElementById('statusText');
+  const errorBox = document.getElementById('errorBox');
+
+  const resultCard = document.getElementById('resultCard');
+  const resultImg = document.getElementById('resultImg');
+  const resultTags = document.getElementById('resultTags');
+  const resultName = document.getElementById('resultName');
+  const resultConf = document.getElementById('resultConf');
+  const resultEra = document.getElementById('resultEra');
+  const resultLoc = document.getElementById('resultLoc');
+  const resultNote = document.getElementById('resultNote');
+  const btnAddMine = document.getElementById('btnAddMine');
+  const btnRetry = document.getElementById('btnRetry');
+
+  const saveIndicator = document.getElementById('saveIndicator');
+
+  const mainTabMine = document.getElementById('mainTabMine');
+  const mainTabShared = document.getElementById('mainTabShared');
+  const panelMine = document.getElementById('panelMine');
+  const panelShared = document.getElementById('panelShared');
+
+  const mineCount = document.getElementById('mineCount');
+  const mineLoading = document.getElementById('mineLoading');
+  const mineEmpty = document.getElementById('mineEmpty');
+  const mineGrid = document.getElementById('mineGrid');
+  const mineFooterRow = document.getElementById('mineFooterRow');
+  const btnClearMine = document.getElementById('btnClearMine');
+
+  const sharedCount = document.getElementById('sharedCount');
+  const sharedLoading = document.getElementById('sharedLoading');
+  const sharedEmpty = document.getElementById('sharedEmpty');
+  const sharedGrid = document.getElementById('sharedGrid');
+  const tabList = document.getElementById('tabList');
+  const tabMap = document.getElementById('tabMap');
+  const mapContainer = document.getElementById('mapContainer');
+
+  const MINE_KEY = 'fossil_myCollection';
+  const SHARED_KEY = 'fossil_sharedCollection';
+  const API_KEY_STORAGE = 'gemini_api_key';
+
+  let mineCollection = [];
+  let sharedCollection = [];
+  let currentImageDataUrl = null;
+  let currentResult = null;
+  let currentLocation = null;
+  let leafletMap = null;
+  let mapMarkers = [];
+  let sharedView = 'list';
+
+  // API Key management
+  const savedKey = localStorage.getItem(API_KEY_STORAGE) || '';
+  if (savedKey) apiKeyInput.value = savedKey;
+
+  btnSaveKey.addEventListener('click', () => {
+    localStorage.setItem(API_KEY_STORAGE, apiKeyInput.value.trim());
+    alert('APIキーを保存しました');
+  });
+
+  // LocalStorage wrapper
+  const storage = {
+    get: (key) => Promise.resolve({ value: localStorage.getItem(key) }),
+    set: (key, val) => { localStorage.setItem(key, val); return Promise.resolve(true); },
+    delete: (key) => { localStorage.removeItem(key); return Promise.resolve(true); }
+  };
+
+  // Geolocation
+  function getLocation(){
+    return new Promise((resolve) => {
+      if (!navigator.geolocation) { resolve(null); return; }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+        () => resolve(null),
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+      );
+    });
+  }
+
+  function formatLoc(loc){
+    if (!loc) return '位置情報なし';
+    return loc.lat.toFixed(5) + ', ' + loc.lng.toFixed(5);
+  }
+
+  function escapeHtml(str){
+    const d = document.createElement('div');
+    d.textContent = str == null ? '' : str;
+    return d.innerHTML;
+  }
+
+  // File handling
+  btnCamera.addEventListener('click', () => fileCamera.click());
+  btnFile.addEventListener('click', () => fileGallery.click());
+  fileCamera.addEventListener('change', e => handleFile(e.target.files[0]));
+  fileGallery.addEventListener('change', e => handleFile(e.target.files[0]));
+
+  ['dragover','dragenter'].forEach(evt => {
+    dropZone.addEventListener(evt, e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  });
+  ['dragleave','drop'].forEach(evt => {
+    dropZone.addEventListener(evt, e => { e.preventDefault(); dropZone.classList.remove('dragover'); });
+  });
+  dropZone.addEventListener('drop', e => {
+    const f = e.dataTransfer.files[0];
+    if (f) handleFile(f);
+  });
+
+  function handleFile(file){
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      showError('画像ファイルを選んでください。');
+      return;
+    }
+    resultCard.classList.remove('show');
+    errorBox.classList.remove('show');
+    currentLocation = null;
+
+    const locationPromise = getLocation();
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      resizeImage(e.target.result, 900, (resizedDataUrl) => {
+        currentImageDataUrl = resizedDataUrl;
+        previewImg.src = resizedDataUrl;
+        previewWrap.classList.add('show');
+        analyzeImage(resizedDataUrl);
+        locationPromise.then(loc => { currentLocation = loc; resultLoc.textContent = formatLoc(currentLocation); });
+      });
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function resizeImage(dataUrl, maxDim, callback){
+    const img = new Image();
+    img.onload = () => {
+      let { width, height } = img;
+      if (width > height && width > maxDim) {
+        height = Math.round(height * (maxDim / width));
+        width = maxDim;
+      } else if (height > maxDim) {
+        width = Math.round(width * (maxDim / height));
+        height = maxDim;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, width, height);
+      callback(canvas.toDataURL('image/jpeg', 0.85));
+    };
+    img.src = dataUrl;
+  }
+
+  // Gemini API call
+  async function analyzeImage(dataUrl){
+    const apiKey = apiKeyInput.value.trim();
+    if (!apiKey) {
+      showError('Gemini APIキーを入力して「保存」を押してからお試しください。');
+      return;
+    }
+
+    statusLine.classList.add('show');
+    statusText.textContent = 'Geminiが化石を探しています…';
+    errorBox.classList.remove('show');
+    btnAddMine.disabled = true;
+
+    const base64Data = dataUrl.split(',')[1];
+
+    const promptText = `あなたは街中の建材(石灰岩タイルなど)に含まれる化石を見つける手伝いをする、中学・高校生向けの地学教育アシスタントです。
+写真を見て、化石らしきものが写っているかどうかを判定し、以下の厳密なJSON形式のみで返答してください。前置き、説明文、Markdownのコードブロック(\`\`\`)は一切含めないでください。JSONオブジェクトのみを出力してください。
+
+{
+  "found": true または false,
+  "name": "推定される生物名(例: アンモナイト類、二枚貝、有孔虫など)。found が false の場合は空文字",
+  "confidence": "高い/中程度/低い のいずれか。found が false の場合は空文字",
+  "era": "想定される地質年代(例: ジュラ紀~白亜紀、約2億~6600万年前)。わからない場合は一般的な推測。found が false の場合は空文字",
+  "note": "中学生にもわかる平易な言葉で3〜4文の解説。形状の特徴、なぜそう考えられるかを含める。found が false の場合は、写真の石材の特徴について1〜2文の観察コメント"
+}`;
+
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: promptText },
+              {
+                inline_data: {
+                  mime_type: "image/jpeg",
+                  data: base64Data
+                }
+              }
+            ]
+          }],
+          generationConfig: {
+            response_mime_type: "application/json"
+          }
+        })
+      });
+
+      if (!response.ok) {
+        const errJson = await response.json().catch(() => ({}));
+        throw new Error(errJson.error?.message || "API リクエストに失敗しました: " + response.status);
+      }
+
+      const data = await response.json();
+      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) throw new Error("レスポンスからテキストを取得できませんでした");
+
+      let cleaned = rawText.trim().replace(/^```json/i, '').replace(/^```/, '').replace(/```$/, '').trim();
+      const parsed = JSON.parse(cleaned);
+
+      currentResult = parsed;
+      renderResult(parsed, dataUrl);
+
+    } catch (err) {
+      console.error(err);
+      showError('分析に失敗しました。 APIキーを確認の上、もう一度お試しください。 (' + err.message + ')');
+    } finally {
+      statusLine.classList.remove('show');
+    }
+  }
+
+  function renderResult(r, imgDataUrl){
+    resultImg.src = imgDataUrl;
+
+    resultTags.innerHTML = '';
+    const tag = document.createElement('span');
+    tag.className = 'tag ' + (r.found ? 'found' : 'notfound');
+    tag.textContent = r.found ? '化石らしき痕跡あり' : '化石は見つかりませんでした';
+    resultTags.appendChild(tag);
+
+    resultName.textContent = r.found ? (r.name || '種類不明') : '未検出';
+    resultConf.textContent = r.found && r.confidence ? ('推定確度: ' + r.confidence) : '';
+    resultEra.textContent = r.era && r.era.length ? r.era : '—';
+    resultLoc.textContent = formatLoc(currentLocation);
+    resultNote.textContent = r.note && r.note.length ? r.note : '—';
+
+    resultCard.classList.add('show');
+    btnAddMine.disabled = !r.found;
+    resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function showError(msg){
+    errorBox.textContent = msg;
+    errorBox.classList.add('show');
+  }
+
+  btnRetry.addEventListener('click', () => {
+    resultCard.classList.remove('show');
+    previewWrap.classList.remove('show');
+    currentLocation = null;
+    fileCamera.value = '';
+    fileGallery.value = '';
+  });
+
+  // Storage Operations
+  async function loadMine(){
+    try {
+      const result = await storage.get(MINE_KEY);
+      mineCollection = result && result.value ? JSON.parse(result.value) : [];
+    } catch (err) {
+      mineCollection = [];
+    }
+    mineLoading.style.display = 'none';
+    renderMine();
+  }
+
+  async function saveMine(){
+    try {
+      await storage.set(MINE_KEY, JSON.stringify(mineCollection));
+      flashSaveIndicator();
+    } catch (err) {
+      console.error('保存に失敗しました', err);
+      showError('自分の図鑑の保存に失敗しました。もう一度お試しください。');
+    }
+  }
+
+  async function loadShared(){
+    try {
+      const result = await storage.get(SHARED_KEY);
+      sharedCollection = result && result.value ? JSON.parse(result.value) : [];
+    } catch (err) {
+      sharedCollection = [];
+    }
+    sharedLoading.style.display = 'none';
+    renderShared();
+  }
+
+  async function saveShared(){
+    try {
+      await storage.set(SHARED_KEY, JSON.stringify(sharedCollection));
+      flashSaveIndicator();
+    } catch (err) {
+      console.error('保存に失敗しました', err);
+      showError('みんなの図鑑への公開に失敗しました。もう一度お試しください。');
+    }
+  }
+
+  function flashSaveIndicator(){
+    saveIndicator.classList.add('show');
+    setTimeout(() => saveIndicator.classList.remove('show'), 1400);
+  }
+
+  // Add item
+  btnAddMine.addEventListener('click', async () => {
+    if (!currentResult || !currentImageDataUrl) return;
+    btnAddMine.disabled = true;
+    btnAddMine.textContent = '保存しています…';
+
+    mineCollection.push({
+      id: Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+      img: currentImageDataUrl,
+      name: currentResult.name || '種類不明',
+      era: currentResult.era || '',
+      note: currentResult.note || '',
+      confidence: currentResult.confidence || '',
+      lat: currentLocation ? currentLocation.lat : null,
+      lng: currentLocation ? currentLocation.lng : null,
+      published: false,
+      savedAt: new Date().toISOString()
+    });
+    renderMine();
+    await saveMine();
+    btnAddMine.textContent = '自分の図鑑に保存しました ✓';
+    setTimeout(() => { btnAddMine.textContent = '自分の図鑑に保存する'; }, 1500);
+  });
+
+  // Render My Collection
+  function renderMine(){
+    mineCount.textContent = mineCollection.length + ' 件';
+    if (mineCollection.length === 0) {
+      mineEmpty.style.display = 'block';
+      mineGrid.style.display = 'none';
+      mineFooterRow.style.display = 'none';
+      return;
+    }
+    mineEmpty.style.display = 'none';
+    mineGrid.style.display = 'grid';
+    mineFooterRow.style.display = 'block';
+    mineGrid.innerHTML = '';
+
+    mineCollection.forEach((item, i) => {
+      const hasLoc = item.lat != null && item.lng != null;
+      const card = document.createElement('div');
+      card.className = 'spec-card';
+
+      const thumbBtn = document.createElement('button');
+      thumbBtn.className = 'spec-thumb-btn';
+      thumbBtn.innerHTML = `<img class="spec-thumb" src="${item.img}" alt="${escapeHtml(item.name)}">`;
+      thumbBtn.addEventListener('click', () => viewItem(item));
+
+      const info = document.createElement('div');
+      info.className = 'spec-info';
+      info.innerHTML = `
+        <div class="spec-num">SPEC. NO.${String(i+1).padStart(3,'0')}</div>
+        <div class="spec-name">${escapeHtml(item.name)}</div>
+        <div class="loc-badge ${hasLoc ? '' : 'missing'}">${hasLoc ? '📍 位置情報あり' : '位置情報なし'}</div>
+      `;
+
+      const pubBtn = document.createElement('button');
+      if (item.published) {
+        pubBtn.className = 'publish-btn published';
+        pubBtn.textContent = '公開済み ✓';
+      } else {
+        pubBtn.className = 'publish-btn';
+        pubBtn.textContent = 'みんなの図鑑に公開する';
+        pubBtn.addEventListener('click', (e) => { e.stopPropagation(); publishItem(item); });
+      }
+      info.appendChild(pubBtn);
+
+      card.appendChild(thumbBtn);
+      card.appendChild(info);
+      mineGrid.appendChild(card);
+    });
+  }
+
+  function viewItem(item){
+    currentResult = { found: true, name: item.name, era: item.era, note: item.note, confidence: item.confidence };
+    currentImageDataUrl = item.img;
+    currentLocation = (item.lat != null && item.lng != null) ? { lat: item.lat, lng: item.lng } : null;
+    renderResult(currentResult, item.img);
+    previewWrap.classList.remove('show');
+    btnAddMine.disabled = true;
+    btnAddMine.textContent = '自分の図鑑に保存する';
+    window.scrollTo({ top: resultCard.offsetTop - 20, behavior: 'smooth' });
+  }
+
+  async function publishItem(item){
+    const finder = window.prompt('みんなの図鑑に表示する名前(ニックネーム)を入力してください。空欄でも公開できます。', '') || '匿名';
+    sharedCollection.push({
+      id: Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+      img: item.img,
+      name: item.name,
+      era: item.era,
+      note: item.note,
+      confidence: item.confidence,
+      finder: finder.trim() || '匿名',
+      lat: item.lat,
+      lng: item.lng,
+      savedAt: new Date().toISOString()
+    });
+    item.published = true;
+    renderMine();
+    renderShared();
+    await saveMine();
+    await saveShared();
+  }
+
+  btnClearMine.addEventListener('click', async () => {
+    if (mineCollection.length === 0) return;
+    const ok = window.confirm('自分の図鑑に保存したすべての標本を削除します。よろしいですか？');
+    if (!ok) return;
+    mineCollection = [];
+    renderMine();
+    try {
+      await storage.delete(MINE_KEY);
+    } catch (err) {
+      console.error('削除に失敗しました', err);
+    }
+  });
+
+  // Render Shared Collection
+  function renderShared(){
+    sharedCount.textContent = sharedCollection.length + ' 件';
+    if (sharedCollection.length === 0) {
+      sharedEmpty.style.display = 'block';
+      sharedGrid.style.display = 'none';
+      if (leafletMap) clearMarkers();
+      return;
+    }
+    sharedEmpty.style.display = 'none';
+    sharedGrid.innerHTML = '';
+
+    sharedCollection.forEach((item, i) => {
+      const hasLoc = item.lat != null && item.lng != null;
+      const card = document.createElement('div');
+      card.className = 'spec-card';
+      card.innerHTML = `
+        <img class="spec-thumb" src="${item.img}" alt="${escapeHtml(item.name)}">
+        <div class="spec-info">
+          <div class="spec-num">NO.${String(i+1).padStart(3,'0')} · ${escapeHtml(item.finder || '匿名')}</div>
+          <div class="spec-name">${escapeHtml(item.name)}</div>
+          <div class="loc-badge ${hasLoc ? '' : 'missing'}">${hasLoc ? '📍 位置情報あり' : '位置情報なし'}</div>
+        </div>
+      `;
+      sharedGrid.appendChild(card);
+    });
+
+    if (sharedView === 'list') {
+      sharedGrid.style.display = 'grid';
+      mapContainer.classList.remove('show');
+    } else {
+      renderMap();
+    }
+  }
+
+  // Map Rendering
+  function renderMap(){
+    sharedGrid.style.display = 'none';
+    mapContainer.classList.add('show');
+
+    if (!leafletMap) {
+      leafletMap = L.map('mapContainer').setView([35.6812, 139.7671], 11);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(leafletMap);
+    }
+
+    clearMarkers();
+    const bounds = [];
+
+    sharedCollection.forEach(item => {
+      if (item.lat != null && item.lng != null) {
+        const marker = L.marker([item.lat, item.lng]).addTo(leafletMap);
+        const popupContent = `
+          <div class="popup-card">
+            <img class="popup-thumb" src="${item.img}" alt="">
+            <div class="popup-name">${escapeHtml(item.name)}</div>
+            <div class="popup-finder">発見者: ${escapeHtml(item.finder || '匿名')}</div>
+          </div>
+        `;
+        marker.bindPopup(popupContent);
+        mapMarkers.push(marker);
+        bounds.push([item.lat, item.lng]);
+      }
+    });
+
+    if (bounds.length > 0) {
+      leafletMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
+    }
+    setTimeout(() => leafletMap.invalidateSize(), 100);
+  }
+
+  function clearMarkers(){
+    mapMarkers.forEach(m => leafletMap.removeLayer(m));
+    mapMarkers = [];
+  }
+
+  // Tabs Switch Logic
+  mainTabMine.addEventListener('click', () => {
+    mainTabMine.classList.add('active');
+    mainTabShared.classList.remove('active');
+    panelMine.classList.add('show');
+    panelShared.classList.remove('show');
+  });
+  
+  mainTabShared.addEventListener('click', () => {
+    mainTabShared.classList.add('active');
+    mainTabMine.classList.remove('active');
+    panelShared.classList.add('show');
+    panelMine.classList.remove('show');
+    if (sharedView === 'map') setTimeout(() => renderMap(), 50);
+  });
+
+  tabList.addEventListener('click', () => {
+    tabList.classList.add('active');
+    tabMap.classList.remove('active');
+    sharedView = 'list';
+    renderShared();
+  });
+
+  tabMap.addEventListener('click', () => {
+    tabMap.classList.add('active');
+    tabList.classList.remove('active');
+    sharedView = 'map';
+    renderShared();
+  });
+
+  // Init
+  loadMine();
+  loadShared();
+
+})();
+</script>
+</body>
+</html>
